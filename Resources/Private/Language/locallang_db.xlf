@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes" ?>
-<xliff version="1.0">
-	<file source-language="en" datatype="plaintext" original="messages" product-name="cylancer cySendMails">
+<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
+	<file source-language="en" datatype="plaintext" original="messages" product-name="cy_send_mails">
 		<header />
 		<body>
 			<!-- GLOBAL -->
@@ -9,22 +9,22 @@
 			</trans-unit> 
 
 			<!-- MESSAGE -->
-			<trans-unit id="tx_sendmessage_domain_model_message.title">
+			<trans-unit id="tx_cysendmails_domain_model_message.title">
 				<source>Message</source>
 			</trans-unit>
-			<trans-unit id="tx_sendmessage_domain_model_message.sender">
+			<trans-unit id="tx_cysendmails_domain_model_message.sender">
 				<source>Sender</source>
 			</trans-unit>
-			<trans-unit id="tx_sendmessage_domain_model_message.receivers">
+			<trans-unit id="tx_cysendmails_domain_model_message.receivers">
 				<source>Receivers</source>
 			</trans-unit>
-			<trans-unit id="tx_sendmessage_domain_model_message.subject">
+			<trans-unit id="tx_cysendmails_domain_model_message.subject">
 				<source>Subject</source>
 			</trans-unit>
-			<trans-unit id="tx_sendmessage_domain_model_message.message">
+			<trans-unit id="tx_cysendmails_domain_model_message.message">
 				<source>Message</source>
 			</trans-unit>
-			<trans-unit id="tx_sendmessage_domain_model_message.attachmentsMetaData">
+			<trans-unit id="tx_cysendmails_domain_model_message.attachmentsMetaData">
 				<source>Meta informations of the attachments</source>
 			</trans-unit>
 			

@@ -1,5 +1,16 @@
 <?php
 
+/**
+ *
+ * This file is part of the "cy_send_mails" Extension for TYPO3 CMS.
+ *
+ * For the full copyright and license information, please read the
+ * LICENSE.txt file that was distributed with this source code.
+ *
+ * (c) 2025-2026 C. Gogolin <service@cylancer.net>
+ *
+ */
+
 defined('TYPO3') || die('Access denied.');
 
 use TYPO3\CMS\Core\Utility\ExtensionManagementUtility;
@@ -11,7 +22,6 @@ ExtensionManagementUtility::addTCAcolumns(
     'fe_groups',
     [
         'receiver_group' => [
-            'exclude' => 0,
             'label' => "$translationPath.receiverGroups",
             'config' => [
                 'type' => 'select',
@@ -23,7 +33,6 @@ ExtensionManagementUtility::addTCAcolumns(
 
         ],
         'receiver_group_name' => [
-            'exclude' => 0,
             'label' => "$translationPath.receiverGroupName",
             'config' => [
                 'type' => 'input',

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
+	<file target-language="de" source-language="en" datatype="plaintext" original="EXT:cy_send_mails/Configuration/Sets/CySendMails/labels.xlf" product-name="cy_send_mails">
+		<header/>
+		<body>
+			<trans-unit id="label">
+				<source>Send mails</source>
+				<target>Nachrichten senden</target>
+			</trans-unit>
+			<trans-unit id="categories.cySendMails">
+				<source>Send mails</source>
+				<target>Nachrichten senden</target>
+			</trans-unit>
+			<trans-unit id="settings.cySendMails.view.templateRootPath">
+				<source>Path to the templates (frontend)</source>
+				<target>Pfad zu den Templates (Frontend)</target>
+			</trans-unit>
+			<trans-unit id="settings.description.cySendMails.view.templateRootPath">
+				<source>Optional folder with own templates. It is used in addition to the templates of the extension, e.g. EXT:my_sitepackage/Resources/Private/Templates/</source>
+				<target>Optionaler Ordner mit eigenen Templates. Er wird zusätzlich zu den Templates der Extension verwendet, z. B. EXT:my_sitepackage/Resources/Private/Templates/</target>
+			</trans-unit>
+			<trans-unit id="settings.cySendMails.view.partialRootPath">
+				<source>Path to the partials (frontend)</source>
+				<target>Pfad zu den Partials (Frontend)</target>
+			</trans-unit>
+			<trans-unit id="settings.description.cySendMails.view.partialRootPath">
+				<source>Optional folder with own partials, e.g. EXT:my_sitepackage/Resources/Private/Partials/</source>
+				<target>Optionaler Ordner mit eigenen Partials, z. B. EXT:my_sitepackage/Resources/Private/Partials/</target>
+			</trans-unit>
+			<trans-unit id="settings.cySendMails.view.layoutRootPath">
+				<source>Path to the layouts (frontend)</source>
+				<target>Pfad zu den Layouts (Frontend)</target>
+			</trans-unit>
+			<trans-unit id="settings.description.cySendMails.view.layoutRootPath">
+				<source>Optional folder with own layouts, e.g. EXT:my_sitepackage/Resources/Private/Layouts/</source>
+				<target>Optionaler Ordner mit eigenen Layouts, z. B. EXT:my_sitepackage/Resources/Private/Layouts/</target>
+			</trans-unit>
+
+		</body>
+	</file>
+</xliff>

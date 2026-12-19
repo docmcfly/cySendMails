@@ -16,9 +16,8 @@ use TYPO3\CMS\Core\Context\Context;
  * For the full copyright and license information, please read the
  * LICENSE.txt file that was distributed with this source code.
  *
- * (c) 2025 C. Gogolin <service@cylancer.net>
+ * (c) 2025-2026 C. Gogolin <service@cylancer.net>
  *
- *         
  */
 class FrontendUserService implements SingletonInterface
 {
@@ -43,7 +42,7 @@ class FrontendUserService implements SingletonInterface
         if (! $this->isLogged()) {
             return null;
         }
-        return $this->frontendUserRepository->findByUid(FrontendUserService::getCurrentUserUid());
+        return $this->frontendUserRepository->findByUid($this->getCurrentUserUid());
     }
 
     public function getContext(): Context

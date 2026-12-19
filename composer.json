@@ -1,11 +1,17 @@
 {
 	"name": "cylancer/cy_send_mails",
 	"type": "typo3-cms-extension",
-	"description": "Send a message form fe users.",
+	"description": "Send a mail to other frontend users or frontend user groups - This extension enables frontend users to email each other without exposing their actual email addresses. It's intended for small, well-defined groups, such as a club, where members need a simple way to communicate.",
 	"license": "GPL-2.0-or-later",
 	"require": {
-		"typo3/cms-core": "^13.4",
-		"bk2k/bootstrap-package": "^15.0 || ^16.0"
+		"php": "^8.2",
+		"typo3/cms-core": "^14.3",
+		"typo3/cms-extbase": "^14.3",
+		"typo3/cms-fluid": "^14.3",
+		"typo3/cms-frontend": "^14.3",
+		"typo3/cms-scheduler": "^14.3",
+		"typo3/html-sanitizer": "^2.3",
+		"bk2k/bootstrap-package": "^16.0"
 	},
 	"autoload": {
 		"psr-4": {
@@ -26,7 +32,17 @@
 	},
 	"extra": {
 		"typo3/cms": {
-			"extension-key": "cysendmeails"
+			"extension-key": "cy_send_mails",
+			"version": "5.4.0",
+			"Package": {
+				"providesPackages": {}
+			}
 		}
-	}
+	},
+	"keywords": [
+		"TYPO3 CMS",
+		"frontend user",
+		"mail",
+		"club"
+	]
 }

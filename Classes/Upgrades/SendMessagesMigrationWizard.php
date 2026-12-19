@@ -1,11 +1,14 @@
 <?php
+
 declare(strict_types=1);
+
 namespace Cylancer\CySendMails\Upgrades;
 
-use TYPO3\CMS\Install\Updates\UpgradeWizardInterface;
-use TYPO3\CMS\Core\Utility\GeneralUtility;
+use TYPO3\CMS\Core\Attribute\UpgradeWizard;
+use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
-use TYPO3\CMS\Core\Database\Query\QueryBuilder;
+use TYPO3\CMS\Core\Upgrades\DatabaseUpdatedPrerequisite;
+use TYPO3\CMS\Core\Upgrades\UpgradeWizardInterface;
 
 /**
  *
@@ -14,110 +17,136 @@ use TYPO3\CMS\Core\Database\Query\QueryBuilder;
  * For the full copyright and license information, please read the
  * LICENSE.txt file that was distributed with this source code.
  *
- * (c) 2025 C. Gogolin <service@cylancer.net>
+ * (c) 2025-2026 C. Gogolin <service@cylancer.net>
  *
- *         
+ * Migrates the receiver groups of the frontend user groups from the old extension "send_message"
+ * (table tx_sendmessage_fegroups_receivergroup_mm) to this extension (table tx_cysendmails_fegroups_receivergroup_mm).
  */
-
+#[UpgradeWizard('cySendMails_sendMessagesMigration')]
 final class SendMessagesMigrationWizard implements UpgradeWizardInterface
 {
 
-    /**
-     * Return the speaking name of this wizard
-     */
+    private const SOURCE_TABLE = 'tx_sendmessage_fegroups_receivergroup_mm';
+
+    private const TARGET_TABLE = 'tx_cysendmails_fegroups_receivergroup_mm';
+
+    private const GROUP_TABLE = 'fe_groups';
+
+    public function __construct(
+        private readonly ConnectionPool $connectionPool,
+    ) {
+    }
+
     public function getTitle(): string
     {
-        return '[cylancer.net] send messages migration wizard';
+        return '[cylancer.net] cySendMails: migrate the receiver groups of the old extension "send_message"';
     }
 
-    /**
-     * Return the description for this wizard
-     */
     public function getDescription(): string
     {
-        return '[cylancer.net] send messages migration wizard';
+        return 'Copies the receiver group relations of the frontend user groups from the table "'
+            . self::SOURCE_TABLE . '" to the table "' . self::TARGET_TABLE . '".';
     }
 
     /**
-     * Execute the update
-     *
-     * Called when a wizard reports that an update is necessary
+     * Copies the relations that do not exist in the target table yet.
      */
     public function executeUpdate(): bool
     {
-        /** @var QueryBuilder $source */
-        $source = GeneralUtility::makeInstance(ConnectionPool::class)->getQueryBuilderForTable('tx_sendmessage_fegroups_receivergroup_mm');
-        $source->select('uid_local', 'uid_foreign', 'sorting', 'sorting_foreign')->from('tx_sendmessage_fegroups_receivergroup_mm');
+        $source = $this->connectionPool->getConnectionForTable(self::SOURCE_TABLE);
+        $target = $this->connectionPool->getConnectionForTable(self::TARGET_TABLE);
+        if (!$this->tableExists($source, self::SOURCE_TABLE) || !$this->tableExists($target, self::TARGET_TABLE)) {
+            return false;
+        }
 
-        $sourceStatement = $source->executeQuery();
+        $existing = [];
+        $result = $target->select(['uid_local', 'uid_foreign'], self::TARGET_TABLE);
+        while ($row = $result->fetchAssociative()) {
+            $existing[$row['uid_local'] . '-' . $row['uid_foreign']] = true;
+        }
 
-        /** @var QueryBuilder $target */
-        $target = GeneralUtility::makeInstance(ConnectionPool::class)->getQueryBuilderForTable('tx_cysendmails_fegroups_receivergroup_mm');
-        $target->insert('tx_cysendmails_fegroups_receivergroup_mm');
-
-        while ($row = $sourceStatement->fetchAllAssociative()) {
-            $target->values([
-                'uid_local' => $row['uid_local'],
-                'uid_foreign' => $row['uid_foreign'],
-                'sorting' => $row['sorting'],
-                'sorting_foreign' => $row['sorting_foreign']
-            ])->executeStatement();
+        $target->beginTransaction();
+        try {
+            $result = $source->select(['uid_local', 'uid_foreign', 'sorting', 'sorting_foreign'], self::SOURCE_TABLE);
+            while ($row = $result->fetchAssociative()) {
+                $key = $row['uid_local'] . '-' . $row['uid_foreign'];
+                if (isset($existing[$key])) {
+                    continue;
+                }
+                $target->insert(self::TARGET_TABLE, [
+                    'uid_local' => (int)$row['uid_local'],
+                    'uid_foreign' => (int)$row['uid_foreign'],
+                    'sorting' => (int)$row['sorting'],
+                    'sorting_foreign' => (int)$row['sorting_foreign'],
+                ]);
+                $existing[$key] = true;
+            }
+            $this->updateRelationCounts($target);
+            $target->commit();
+        } catch (\Throwable $e) {
+            $target->rollBack();
+            throw $e;
         }
         return true;
     }
 
     /**
-     * Is an update necessary?
-     *
-     * Is used to determine whether a wizard needs to be run.
-     * Check if data for migration exists.
-     *
-     * @return bool Whether an update is required (TRUE) or not (FALSE)
+     * An update is necessary if the old table exists, contains relations that are missing in the new table.
      */
     public function updateNecessary(): bool
     {
-        /** @var QueryBuilder $source */
-        $source = GeneralUtility::makeInstance(ConnectionPool::class)->getQueryBuilderForTable('tx_sendmessage_fegroups_receivergroup_mm');
-        $source->select('uid_local')
-            ->from('tx_sendmessage_fegroups_receivergroup_mm')
-            ->setMaxResults(1);
-        try {
-            $sourceStatement = $source->executeQuery();
-            if (!($row = $sourceStatement->fetchOne() !== false)) {
-                return false;
-            }
-        } catch (\Exception $e) {
+        $source = $this->connectionPool->getConnectionForTable(self::SOURCE_TABLE);
+        $target = $this->connectionPool->getConnectionForTable(self::TARGET_TABLE);
+        if (!$this->tableExists($source, self::SOURCE_TABLE) || !$this->tableExists($target, self::TARGET_TABLE)) {
             return false;
         }
-        /** @var QueryBuilder $target */
-        $target = GeneralUtility::makeInstance(ConnectionPool::class)->getQueryBuilderForTable('tx_cysendmails_fegroups_receivergroup_mm');
-        $target->select('uid_local')
-            ->from('tx_cysendmails_fegroups_receivergroup_mm')
-            ->setMaxResults(1);
-
-        $targetStatement = $target->executeQuery();
-        if ($row = $targetStatement->fetchOne() === false) {
-            return true;
+        $result = $source->select(['uid_local', 'uid_foreign'], self::SOURCE_TABLE);
+        while ($row = $result->fetchAssociative()) {
+            $count = $target->count('*', self::TARGET_TABLE, [
+                'uid_local' => (int)$row['uid_local'],
+                'uid_foreign' => (int)$row['uid_foreign'],
+            ]);
+            if ($count === 0) {
+                return true;
+            }
         }
-
         return false;
     }
 
     /**
-     * Returns an array of class names of prerequisite classes
-     *
-     * This way a wizard can define dependencies like "database up-to-date" or
-     * "reference index updated"
-     *
      * @return string[]
      */
     public function getPrerequisites(): array
     {
-        return []; // Add your logic here
+        return [
+            DatabaseUpdatedPrerequisite::class,
+        ];
     }
 
-    public function getIdentifier(): string
+    /**
+     * The field "receiver_group" of the frontend user group stores the number of the relations (MM relation).
+     */
+    private function updateRelationCounts(Connection $target): void
     {
-        return 'cynewsletter_sendMessagesMigrationWizard';
+        $queryBuilder = $target->createQueryBuilder();
+        $rows = $queryBuilder
+            ->select('uid_local')
+            ->addSelectLiteral($queryBuilder->expr()->count('uid_foreign', 'relation_count'))
+            ->from(self::TARGET_TABLE)
+            ->groupBy('uid_local')
+            ->executeQuery()
+            ->fetchAllAssociative();
+        foreach ($rows as $row) {
+            $target->update(
+                self::GROUP_TABLE,
+                ['receiver_group' => (int)$row['relation_count']],
+                ['uid' => (int)$row['uid_local']]
+            );
+        }
+    }
+
+    private function tableExists(Connection $connection, string $table): bool
+    {
+        return $connection->createSchemaManager()->tableExists($table);
     }
 }

@@ -4,16 +4,17 @@
 </head>
 <body>
 <f:layout name="MessageMail"/>
-<f:section name="content"><f:format.stripTags>{message}</f:format.stripTags>
+<f:section name="content"><f:format.raw>{messageText}</f:format.raw>
+<f:if condition="{footerText}">----------------------------------------------------------
+<f:format.raw>{footerText}</f:format.raw>
+</f:if>
 <f:if condition="{receiverGroupListing}">----------------------------------------------------------
 <f:translate key="LLL:EXT:cy_send_mails/Resources/Private/Language/locallang.xlf:message.email.receiverGroups" />:
-{receiverGroupListing}
+<f:format.raw>{receiverGroupListing}</f:format.raw>
 </f:if>
 ----------------------------------------------------------
 <f:translate key="LLL:EXT:cy_send_mails/Resources/Private/Language/locallang.xlf:message.email.receivers" />:
-{receiverListing}
-----------------------------------------------------------
-{footerText}
+<f:format.raw>{receiverListing}</f:format.raw>
 </f:section>
 </body></html>
 

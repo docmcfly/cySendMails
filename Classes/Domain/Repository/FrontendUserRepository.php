@@ -3,8 +3,6 @@ namespace Cylancer\CySendMails\Domain\Repository;
 
 use TYPO3\CMS\Extbase\Persistence\Repository;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
-use TYPO3\CMS\Core\Database\ConnectionPool;
-use TYPO3\CMS\Core\Database\Query\QueryBuilder;
 use TYPO3\CMS\Extbase\Persistence\Generic\QuerySettingsInterface;
 use TYPO3\CMS\Extbase\Persistence\Generic\Typo3QuerySettings;
  
@@ -15,24 +13,11 @@ use TYPO3\CMS\Extbase\Persistence\Generic\Typo3QuerySettings;
  * For the full copyright and license information, please read the
  * LICENSE.txt file that was distributed with this source code.
  *
- * (c) 2025 C. Gogolin <service@cylancer.net>
+ * (c) 2025-2026 C. Gogolin <service@cylancer.net>
  *
- */         
+ */
 class FrontendUserRepository extends Repository
 {
-
-    // protected $defaultOrderings = ['sorting' => \TYPO3\CMS\Extbase\Persistence\QueryInterface::ORDER_ASCENDING];
-    /**
-     *
-     * @var array
-     * @param string $table
-     *            table name
-     * @return QueryBuilder
-     */
-    protected function getQueryBuilder(string $table)
-    {
-        return GeneralUtility::makeInstance(ConnectionPool::class)->getQueryBuilderForTable($table);
-    }
 
     /**
      * 
@@ -43,33 +28,5 @@ class FrontendUserRepository extends Repository
         $querySettings = GeneralUtility::makeInstance(Typo3QuerySettings::class);
         $querySettings->setStoragePageIds($storagePageIds);
         $this->setDefaultQuerySettings($querySettings);
-    }
-    
-    /**
-     *
-     * @param array<Integer> $frontendUserGroupUid
-     * @return \TYPO3\CMS\Extbase\Persistence\QueryResultInterface|array
-     */
-    public function findByUserGroups(array $frontendUserGroupUid)
-    {
-        if (empty($frontendUserGroupUid)) {
-            return [];
-        }
-
-        $qb = $this->getQueryBuilder('fe_users');
-        $qb->select('uid')->from('fe_users');
-
-        /** @var int $uid */
-        foreach ($frontendUserGroupUid as $uid) {
-            $qb->orWhere($qb->expr()
-                ->inSet('usergroup', $uid));
-        }
-
-        $s = $qb->executeQuery();
-        $return = array();
-        while ($row = $s->fetchAssociative()) {
-            $return[] = $row['uid'];
-        }
-        return $return;
     }
 }

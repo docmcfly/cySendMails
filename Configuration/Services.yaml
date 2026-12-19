@@ -6,3 +6,4 @@ services:
 
   Cylancer\CySendMails\:
     resource: '../Classes/*'
+    exclude: '../Classes/Domain/Model/*'

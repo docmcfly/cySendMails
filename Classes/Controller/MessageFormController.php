@@ -4,17 +4,19 @@ namespace Cylancer\CySendMails\Controller;
 
 use Cylancer\CySendMails\Domain\Repository\FrontendUserRepository;
 use Cylancer\CySendMails\Domain\Repository\MessageRepository;
-use Cylancer\CySendMails\Domain\Repository\FrontendUserGroupRepository;
 use Cylancer\CySendMails\Domain\Model\ValidationResults;
 use Cylancer\CySendMails\Domain\Model\Message;
 use Cylancer\CySendMails\Domain\Model\FrontendUserGroup;
 use Cylancer\CySendMails\Domain\Model\FrontendUser;
 use Cylancer\CySendMails\Service\FormSessionKeyHandlerService;
 use Cylancer\CySendMails\Service\FrontendUserService;
+use Cylancer\CySendMails\Service\MessageHtmlSanitizerService;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Mime\Address;
 use TYPO3\CMS\Core\Mail\FluidEmail;
 use TYPO3\CMS\Core\Mail\MailerInterface;
+use TYPO3\CMS\Core\Mail\TemplatedEmailFactory;
 use TYPO3\CMS\Core\Utility\MailUtility;
 use TYPO3\CMS\Extbase\Http\ForwardResponse;
 use TYPO3\CMS\Extbase\Utility\LocalizationUtility;
@@ -28,7 +30,7 @@ use TYPO3\CMS\Extbase\Domain\Model\FileReference;
  * For the full copyright and license information, please read the
  * LICENSE.txt file that was distributed with this source code.
  *
- * (c) 2025 C. Gogolin <service@cylancer.net>
+ * (c) 2025-2026 C. Gogolin <service@cylancer.net>
  *
  */
 
@@ -56,13 +58,15 @@ class MessageFormController extends \TYPO3\CMS\Extbase\Mvc\Controller\ActionCont
 
     private array $allowedReceiverGroups;
 
-    private FrontendUserService $frontendUserService;
-
     public function __construct(
         private readonly FrontendUserRepository $frontendUserRepository,
         private readonly MessageRepository $messageRepository,
-        private readonly FrontendUserGroupRepository $frontendUserGroupRepository,
-        private readonly FormSessionKeyHandlerService $formSessionKeyHandlerService
+        private readonly FormSessionKeyHandlerService $formSessionKeyHandlerService,
+        private readonly FrontendUserService $frontendUserService,
+        private readonly MailerInterface $mailer,
+        private readonly LoggerInterface $logger,
+        private readonly MessageHtmlSanitizerService $htmlSanitizer,
+        private readonly TemplatedEmailFactory $templatedEmailFactory,
     ) {
     }
 
@@ -70,26 +74,32 @@ class MessageFormController extends \TYPO3\CMS\Extbase\Mvc\Controller\ActionCont
     {
         $this->frontendUserRepository->setStorageUids(GeneralUtility::intExplode(',', $this->settings[MessageFormController::FRONTEND_USER_STORAGE_UIDS]));
         $this->messageRepository->setStorageUids(GeneralUtility::intExplode(',', $this->settings[MessageFormController::MESSAGES_STORAGE_UID]));
-        $this->frontendUserService = new FrontendUserService($this->frontendUserRepository);
-        /** @var FrontendUser $frontendUser  */
-        $this->allowedReceivers = array_filter(
-            $this->frontendUserRepository->findAll()->toArray(),
-            //
-            function ($frontendUser) {
-                return !empty($frontendUser->getEmail());
-            }
-        );
 
-        $tmp = [];
-        foreach ($this->frontendUserService->getAllGroups($this->frontendUserService->getCurrentUser()) as $frontendUserGroup) {
-            foreach ($frontendUserGroup->getReceiverGroup() as $receiverGroup) {
-                if (!empty($receiverGroup->getReceiverGroupName())) {
-                    $tmp[$receiverGroup->getUid()] = $receiverGroup;
+        if ($this->frontendUserService->isLogged()) {
+            /** @var FrontendUser $frontendUser  */
+            $this->allowedReceivers = array_filter(
+                $this->frontendUserRepository->findAll()->toArray(),
+                //
+                function ($frontendUser) {
+                    return !empty($frontendUser->getEmail());
+                }
+            );
+
+
+            $tmp = [];
+
+            foreach ($this->frontendUserService->getAllGroups($this->frontendUserService->getCurrentUser()) as $frontendUserGroup) {
+                foreach ($frontendUserGroup->getReceiverGroup() as $receiverGroup) {
+                    if (!empty($receiverGroup->getReceiverGroupName())) {
+                        $tmp[$receiverGroup->getUid()] = $receiverGroup;
+                    }
                 }
             }
+            $this->allowedReceiverGroups = array_values($tmp);
+        } else {
+            $this->allowedReceivers = [];
+            $this->allowedReceiverGroups = [];
         }
-        $this->allowedReceiverGroups = array_values($tmp);
-        // debug($this->allowedReceiverGroups);
     }
 
 
@@ -106,34 +116,42 @@ class MessageFormController extends \TYPO3\CMS\Extbase\Mvc\Controller\ActionCont
 
         $validationResults = $this->request->hasArgument(MessageFormController::VALIDATION_RESULTS_KEY) ? $this->request->getArgument(MessageFormController::VALIDATION_RESULTS_KEY) : new ValidationResults();
 
-        /** @var FrontendUser $frontendUser  */
-        /** @var FrontendUserGroup $frontendUserGroup  */
+        // The receivers are delivered as JSON (data attribute in the template) for the autocomplete of the form.
         $receivers = array_merge(
-            array_map(function ($frontendUser) {
-                return "'" . $frontendUser->getName() . "'";
-            }, $this->allowedReceivers),
-            array_map(function ($frontendUserGroup) {
-                return !empty($frontendUserGroup->getReceiverGroupName()) ? ("'" . MessageFormController::GROUP_MARKER . $frontendUserGroup->getReceiverGroupName() . "'") : '';
-            }, $this->allowedReceiverGroups)
+            array_map(fn(FrontendUser $frontendUser) => (string) $frontendUser->getName(), $this->allowedReceivers),
+            array_map(fn(FrontendUserGroup $frontendUserGroup) => MessageFormController::GROUP_MARKER . $frontendUserGroup->getReceiverGroupName(), $this->allowedReceiverGroups)
         );
+        sort($receivers);
 
-        asort($receivers);
-
-        $excludedReceivers = array_map(function ($frontendUser) {
-            return "'" . MessageFormController::EXCLUDE_MARKER . $frontendUser->getName() . "'";
-        }, $this->allowedReceivers); //
-        asort($excludedReceivers);
+        $excludedReceivers = array_map(fn(FrontendUser $frontendUser) => MessageFormController::EXCLUDE_MARKER . $frontendUser->getName(), $this->allowedReceivers);
+        sort($excludedReceivers);
 
         $receivers = array_merge($receivers, $excludedReceivers);
 
         $this->view->assign('message', $msg);
-        $this->view->assign('receivers', implode(',', $receivers));
+        $this->view->assign('receivers', json_encode($receivers, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        $this->view->assign('editorFeatures', json_encode($this->getEditorFeatures(), JSON_THROW_ON_ERROR));
         $this->view->assign('validationResults', $validationResults);
         $this->view->assign('footer', $this->settings['formFooter']);
         $this->view->assign('header', $this->settings['formHeader']);
 
 
         return $this->htmlResponse();
+    }
+
+    /**
+     * The features of the editor that are switched on in the plugin settings (FlexForm).
+     * Plugins that were saved before these settings existed have all features switched on.
+     *
+     * @return array<string, bool>
+     */
+    private function getEditorFeatures(): array
+    {
+        $features = [];
+        foreach (['strikethrough' => 'editorStrikethrough', 'table' => 'editorTable', 'blockquote' => 'editorBlockquote'] as $feature => $setting) {
+            $features[$feature] = !isset($this->settings[$setting]) || $this->settings[$setting] === '' || (bool) $this->settings[$setting];
+        }
+        return $features;
     }
 
     private function getValidReceiverGroup(string $name): ?FrontendUserGroup
@@ -175,8 +193,17 @@ class MessageFormController extends \TYPO3\CMS\Extbase\Mvc\Controller\ActionCont
         /** @var FrontendUser $frontendUser  */
         /** @var FrontendUserGroup $frontendUserGroup  */
 
+        // Only logged in frontend users can send messages (the form is not shown to others, but requests can be forged).
+        if (!$this->frontendUserService->isLogged()) {
+            $this->deleteAttachments($message);
+            return (new ForwardResponse('show'))->withArguments([]);
+        }
+
+        // The HTML of the message comes from the browser: remove everything that is not allowed in a mail.
+        $message->setMessage($this->htmlSanitizer->sanitize($message->getMessage(), $this->getEditorFeatures()));
+
         // Preparing :: idetifier the receivers:
-        $receiversSource = explode(',', $message->getReceivers());
+        $receiversSource = explode(',', (string) $message->getReceivers());
         $receiverGroups = [];
         $receivers = [];
         $excludedReceivers = [];
@@ -217,35 +244,36 @@ class MessageFormController extends \TYPO3\CMS\Extbase\Mvc\Controller\ActionCont
             }
         }
 
-        /** @var ValidationResults $validationResults */
-        $validationResults = $this->validate($message, $wrongReceivers, $wrongReceiverGroups);
-        if (!$validationResults->hasErrors()) {
-
-            /** @var FrontendUserGroup $frontendUserGroup  */
-            /** @var FrontendUserGroup $receiverGroup  */
-            /** @var FrontendUser $frontendUser */
-            /** @var FrontendUserGroup $frontendUserGroup  */
-            foreach ($receiverGroups as $receiverGroup) {
-                foreach ($this->frontendUserRepository->findAll() as $frontendUser) {
-                    if (
-                        in_array(
-                            $receiverGroup->getUid(),
-                            array_map(function ($frontendUserGroup) {
-                                return $frontendUserGroup->getUid();
-                            }, $this->frontendUserService->getAllGroups($frontendUser))
-                        )
-                    ) {
-                        if (!key_exists($frontendUser->getUid(), $receivers) && !empty($frontendUser->getEmail())) {
-                            $receivers[$frontendUser->getUid()] = $frontendUser;
-                        }
+        // add the members of the receiver groups and remove the excluded receivers
+        foreach ($receiverGroups as $receiverGroup) {
+            foreach ($this->frontendUserRepository->findAll() as $frontendUser) {
+                if (
+                    in_array(
+                        $receiverGroup->getUid(),
+                        array_map(function ($frontendUserGroup) {
+                            return $frontendUserGroup->getUid();
+                        }, $this->frontendUserService->getAllGroups($frontendUser))
+                    )
+                ) {
+                    if (!key_exists($frontendUser->getUid(), $receivers) && !empty($frontendUser->getEmail())) {
+                        $receivers[$frontendUser->getUid()] = $frontendUser;
                     }
                 }
             }
-            // removes the excluded receivers
-            /** @var int $uid */
-            foreach (array_keys($excludedReceivers) as $uid) {
-                unset($receivers[$uid]);
-            }
+        }
+        // removes the excluded receivers
+        /** @var int $uid */
+        foreach (array_keys($excludedReceivers) as $uid) {
+            unset($receivers[$uid]);
+        }
+
+        /** @var ValidationResults $validationResults */
+        $validationResults = $this->validate($message, $wrongReceivers, $wrongReceiverGroups);
+        if (count($receivers) === 0 && count($wrongReceivers) === 0 && count($wrongReceiverGroups) === 0 && trim((string) $message->getReceivers()) !== '') {
+            $validationResults->addError('receivers.noRecipients');
+        }
+        if (!$validationResults->hasErrors()) {
+
             /** @var FrontendUser $currentFrontendUser  */
             $currentFrontendUser = $this->frontendUserService->getCurrentUser();
             $message->setSender($currentFrontendUser);
@@ -267,7 +295,7 @@ class MessageFormController extends \TYPO3\CMS\Extbase\Mvc\Controller\ActionCont
                     $minimalMessage = new Message();
                     $minimalMessage->setPid(GeneralUtility::intExplode(',', $this->settings[MessageFormController::MESSAGES_STORAGE_UID])[0]);
                     $minimalMessage->setSender($message->getSender());
-                    $minimalMessage->setSubject(substr($message->getSubject(), 0, 15));
+                    $minimalMessage->setSubject(mb_substr((string) $message->getSubject(), 0, 15));
                     $minimalMessage->setAttachmentsMetaData('count:' . ($message->getAttachments()->count()));
                     $minimalMessage->setMessage('-');
                     $minimalMessage->setReceivers($message->getReceivers());
@@ -276,7 +304,7 @@ class MessageFormController extends \TYPO3\CMS\Extbase\Mvc\Controller\ActionCont
                     break;
                 case 'full':
                     $message->setPid(GeneralUtility::intExplode(',', $this->settings[MessageFormController::MESSAGES_STORAGE_UID])[0]);
-                    $message->setAttachmentsMetaData(implode("\n", $attachmentListing, ));
+                    $message->setAttachmentsMetaData(implode("\n", $attachmentListing));
                     $storedMessage = $message;
 
                     break;
@@ -314,19 +342,20 @@ class MessageFormController extends \TYPO3\CMS\Extbase\Mvc\Controller\ActionCont
                 }
             }
 
-            $this->formSessionKeyHandlerService->removeSessionFormKey($this->request, MessageFormController::TX_EXTENSION_NAME, $message->getKey());
+            $this->formSessionKeyHandlerService->removeSessionFormKey($this->request, MessageFormController::TX_EXTENSION_NAME, (string) $message->getKey());
 
             if (!isset($this->settings['simulation']) || $this->settings['simulation'] != 1) {
 
-                $fluidEmail = GeneralUtility::makeInstance(FluidEmail::class);
+                $fluidEmail = $this->templatedEmailFactory->createFromRequest($this->request);
                 $fluidEmail
 
                     ->from($sender)
                     ->subject($subject)
                     ->format(FluidEmail::FORMAT_BOTH) // send HTML and plaintext mail
                     ->setTemplate(MessageFormController::MAIL_TEMPLATE)
-                    ->assign('message', str_replace("\n", '', $message->getMessage()))
-                    //                    ->assign('footer', str_replace('&#039;', "'", $this->settings['emailFooter']))
+                    ->assign('message', $message->getMessage())
+                    ->assign('messageText', $this->htmlSanitizer->toPlainText($message->getMessage()))
+                    ->assign('footerText', $this->htmlSanitizer->toPlainText($this->settings['emailFooter'] ?? ''))
                     ->assign('receiverListing', $receiverListing)
                     ->assign('receiverGroupListing', $receiverGroupListing)
                     ->assign('footer', $this->settings['emailFooter'])
@@ -348,25 +377,18 @@ class MessageFormController extends \TYPO3\CMS\Extbase\Mvc\Controller\ActionCont
                 }
 
                 try {
-                    GeneralUtility::makeInstance(MailerInterface::class)->send($fluidEmail);
+                    $this->mailer->send($fluidEmail);
                     $successful = true;
-                } catch (\Exception $e) {
-                    debug($e);
+                } catch (\Throwable $e) {
+                    $this->logger->error('The message could not be sent.', ['exception' => $e]);
                     $successful = false;
                 }
             } else {
                 $successful = true;
             }
+            // The attachments are not needed anymore (in every save mode, also if the mail could not be sent).
+            $this->deleteAttachments($message);
             if ($storedMessage != null) {
-                if ($storedMessage->getAttachments()->count() > 0) {
-
-                    /** @var FileReference  $attachment */
-                    foreach ($storedMessage->getAttachments() as $attachment) {
-                        $file = $attachment->getOriginalResource()->getOriginalFile();
-                        $storedMessage->getAttachments()->detach($attachment);
-                        $file->delete();
-                    }
-                }
                 $this->messageRepository->add($storedMessage);
             }
             $this->view->assign('message', $message);
@@ -382,7 +404,9 @@ class MessageFormController extends \TYPO3\CMS\Extbase\Mvc\Controller\ActionCont
             }
             return $this->htmlResponse();
         } else {
-            return GeneralUtility::makeInstance(ForwardResponse::class, 'show')->withArguments([
+            // The form can not show uploaded files again: remove them, the user has to select them again.
+            $this->deleteAttachments($message);
+            return (new ForwardResponse('show'))->withArguments([
                 MessageFormController::VALIDATION_RESULTS_KEY => $validationResults,
                 MessageFormController::MESSAGE_KEY => $message
             ]);
@@ -394,16 +418,16 @@ class MessageFormController extends \TYPO3\CMS\Extbase\Mvc\Controller\ActionCont
 
         /** @var ValidationResults $validationResults */
         $validationResults = new ValidationResults();
-        if (!$this->formSessionKeyHandlerService->existsSessionFormKey($this->request, MessageFormController::TX_EXTENSION_NAME, $message->getKey())) {
+        if (!$this->formSessionKeyHandlerService->existsSessionFormKey($this->request, MessageFormController::TX_EXTENSION_NAME, (string) $message->getKey())) {
             $validationResults->addError('receivers.messageKeyInvalid');
         }
-        if (strlen(trim($message->getReceivers())) == 0) {
+        if (strlen(trim((string) $message->getReceivers())) == 0) {
             $validationResults->addError('receivers.isEmpty');
         }
         if (strlen(trim($message->getSubject())) == 0) {
             $validationResults->addError('subject.isEmpty');
         }
-        if (strlen(trim($message->getMessage())) == 0) {
+        if ($this->htmlSanitizer->isEmpty($message->getMessage())) {
             $validationResults->addError('message.isEmpty');
         }
         if (count($wrongReceiverGroups) > 0) {
@@ -434,6 +458,22 @@ class MessageFormController extends \TYPO3\CMS\Extbase\Mvc\Controller\ActionCont
 
         }
         return $validationResults;
+    }
+
+    /**
+     * Deletes the uploaded attachment files (temporary upload folder) and removes them from the message.
+     */
+    private function deleteAttachments(Message $message): void
+    {
+        /** @var FileReference $attachment */
+        foreach ($message->getAttachments()->toArray() as $attachment) {
+            $message->getAttachments()->detach($attachment);
+            try {
+                $attachment->getOriginalResource()->getOriginalFile()->delete();
+            } catch (\Throwable $e) {
+                $this->logger->warning('The attachment could not be deleted.', ['exception' => $e]);
+            }
+        }
     }
 
     private function formatBytes($bytes, $precision = 2): string
