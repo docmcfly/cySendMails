@@ -1,5 +1,5 @@
-<xliff version="1.0">
-	<file source-language="en" datatype="plaintext" original="messages" product-name="cylancer cySendMails">
+<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
+	<file source-language="en" datatype="plaintext" original="messages" product-name="cy_send_mails">
 		<header />
 		<body>
 
@@ -14,7 +14,7 @@
 
 			<!--  FLEXFORMS -->
 			<trans-unit id="flexforms_general.title">
-				<source>Settings</source>
+				<source>Common settings</source>
 			</trans-unit>
 			<trans-unit id="flexforms_sheet_title.common">
 				<source>Common</source>
@@ -94,6 +94,18 @@
 			</trans-unit>
 
 
+					<trans-unit id="flexforms_sheet_title.editor">
+				<source>Editor</source>
+			</trans-unit>
+			<trans-unit id="flexforms_setting.editorStrikethrough">
+				<source>Editor: allow strikethrough text</source>
+			</trans-unit>
+			<trans-unit id="flexforms_setting.editorTable">
+				<source>Editor: allow tables</source>
+			</trans-unit>
+			<trans-unit id="flexforms_setting.editorBlockquote">
+				<source>Editor: allow block quotes</source>
+			</trans-unit>
 		</body>
 	</file>
 </xliff>

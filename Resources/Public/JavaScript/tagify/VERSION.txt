@@ -1,0 +1,2 @@
+Tagify 4.39.0 (@yaireo/tagify), MIT license, see LICENSE.
+https://github.com/yairEO/tagify

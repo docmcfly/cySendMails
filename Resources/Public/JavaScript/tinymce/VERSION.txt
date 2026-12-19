@@ -1,0 +1,4 @@
+TinyMCE 8.12.0 (self-hosted, licensed under GPL v2 or later, see license.md; the editor is initialised with license_key 'gpl').
+Language pack: tinymce-i18n 26.12.15 (langs/de.js, see langs/LICENSE.md).
+Only the files that are used by cy_send_mails are included.
+tinymce.min.js bundles DOMPurify (Apache-2.0 or MPL-2.0), see the file header.

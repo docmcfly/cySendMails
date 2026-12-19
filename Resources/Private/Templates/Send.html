@@ -1,9 +1,4 @@
-<!DOCTYPE html PUBLIC "-//WC//DTD XHTML . Strict//EN" 	"http://www.w.org/TR/xhtml/DTD/xhtml-strict.dtd">
-<html xmlns:f="http://typo3.org/ns/TYPO3/CMS/Fluid/ViewHelpers" data-namespace-typo3-fluid="true" xmlns="http://www.w.org//xhtml" xml:lang="en" lang="en">
-<head>
-<meta http-equiv="content-type" content="text/html;charset=utf-8" />
-</head>
-<body>
+<html xmlns:f="http://typo3.org/ns/TYPO3/CMS/Fluid/ViewHelpers" data-namespace-typo3-fluid="true">
 	<f:layout name="Default" />
 	<f:section name="content">
 		<div class="sendMessage successfulResult">
@@ -18,7 +13,7 @@
 		</div>
 	</f:section>
 	<f:section name="authenticated">
-		<f:asset.css identifier="tx_sendmessage_custom.css" href="EXT:cy_send_mails/Resources/Public/Css/tx_sendmessage_custom.css" />
+		<f:asset.css identifier="tx_cysendmails_custom.css" href="EXT:cy_send_mails/Resources/Public/Css/tx_cysendmails_custom.css" />
 		<f:if condition="{header}">
 			<header> {header -> f:format.html()}
 			<hr>
@@ -78,7 +73,6 @@
 
 	</f:section>
 	<f:section name="nonauthenticated">
-		nonauthenticated
+		<f:translate key="message.notLoggedIn" />
 	</f:section>
-</body>
 </html>

@@ -1,5 +1,4 @@
-<html xmlns:f="http://typo3.org/ns/TYPO3/CMS/Fluid/ViewHelpers"
-	xmlns:c="http://typo3.org/ns/Cylancer/Participants/ViewHelpers" data-namespace-typo3-fluid="true">
+<html xmlns:f="http://typo3.org/ns/TYPO3/CMS/Fluid/ViewHelpers" data-namespace-typo3-fluid="true">
 
 <head>
 	<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
@@ -11,6 +10,10 @@
 		<!-- content begin -->
 		<f:format.raw>{message}</f:format.raw>
 		<!-- content end -->
+		<f:if condition="{footer}">
+			<hr />
+			<f:format.raw>{footer}</f:format.raw>
+		</f:if>
 		<f:if condition="{receiverGroupListing}">
 			<hr />
 			<strong>
@@ -24,10 +27,6 @@
 			<f:translate key="LLL:EXT:cy_send_mails/Resources/Private/Language/locallang.xlf:message.email.receivers" />
 			:
 		</strong>&nbsp;&nbsp;{receiverListing}
-		<f:if condition="{footer}">
-			<hr />
-			<f:format.raw>{footer}</f:format.raw>
-		</f:if>
 	</f:section>
 </body>
 

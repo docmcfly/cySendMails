@@ -1,0 +1,30 @@
+# This file is part of the "cy_send_mails" Extension for TYPO3 CMS.
+#
+# For the full copyright and license information, please read the
+# LICENSE.txt file that was distributed with this source code.
+#
+# (c) 2025-2026 C. Gogolin <service@cylancer.net>
+
+# TypoScript of the set "cySendMails". The paths of your own templates can be set in the site settings
+# (Site Management > Sites > Settings) or with plugin.tx_cysendmails.view.templateRootPaths.20 = ... in your own TypoScript.
+plugin.tx_cysendmails {
+	view {
+		templateRootPaths {
+			0 = EXT:cy_send_mails/Resources/Private/Templates/
+			10 = {$cySendMails.view.templateRootPath}
+		}
+
+		partialRootPaths {
+			0 = EXT:cy_send_mails/Resources/Private/Partials/
+			10 = {$cySendMails.view.partialRootPath}
+		}
+
+		layoutRootPaths {
+			0 = EXT:cy_send_mails/Resources/Private/Layouts/
+			10 = {$cySendMails.view.layoutRootPath}
+		}
+	}
+}
+
+# allows the strikethrough tag in the texts of the form
+lib.parseFunc.allowTags := addToList(s)

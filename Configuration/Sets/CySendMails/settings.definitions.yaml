@@ -1,0 +1,16 @@
+categories:
+  cySendMails: ~
+
+settings:
+  cySendMails.view.templateRootPath:
+    default: ''
+    type: string
+    category: cySendMails
+  cySendMails.view.partialRootPath:
+    default: ''
+    type: string
+    category: cySendMails
+  cySendMails.view.layoutRootPath:
+    default: ''
+    type: string
+    category: cySendMails

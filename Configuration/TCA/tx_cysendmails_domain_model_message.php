@@ -7,33 +7,22 @@
  * For the full copyright and license information, please read the
  * LICENSE.txt file that was distributed with this source code.
  *
- * (c) 2025 C. Gogolin <service@cylancer.net>
+ * (c) 2025-2026 C. Gogolin <service@cylancer.net>
  *
- *         
  */
 
 return [
     'ctrl' => [
         'title' => 'LLL:EXT:cy_send_mails/Resources/Private/Language/locallang_db.xlf:tx_cysendmails_domain_model_message.title',
         'label' => 'subject',
-        'sortby' => 'tstamp',
+        'default_sortby' => 'crdate DESC',
         'tstamp' => 'tstamp',
         'crdate' => 'crdate',
-        'versioningWS' => true,
-        'languageField' => 'sys_language_uid',
-        'transOrigPointerField' => 'l10n_parent',
-        'transOrigDiffSourceField' => 'l10n_diffsource',
         'delete' => 'deleted',
         'enablecolumns' => [
             'disabled' => 'hidden',
-            'starttime' => 'starttime',
-            'endtime' => 'endtime',
-            'type' => 'type',
-            'subject' => 'subject',
-            'message' => 'message',
         ],
-        'searchFields' => 'crdate, subject, message, attachments_meta_data',
-        'iconfile' => 'EXT:cy_send_mails/Resources/Public/Icons/tx_cysendmails_domain_model_message.gif'
+        'iconfile' => 'EXT:cy_send_mails/Resources/Public/Icons/tx_cysendmails_domain_model_message.gif',
     ],
     'types' => [
         '1' => [
@@ -45,9 +34,9 @@ return [
             'label' => 'LLL:EXT:core/Resources/Private/Language/locallang_general.xlf:LGL.creationDate',
             'config' => [
                 'type' => 'datetime',
-                'firmat' => 'datetime',
-                'default' => time(),
+                'format' => 'datetime',
                 'readOnly' => true,
+                'searchable' => false,
             ]
         ],
         'subject' => [

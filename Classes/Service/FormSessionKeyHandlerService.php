@@ -1,11 +1,12 @@
 <?php
+
+declare(strict_types=1);
+
 namespace Cylancer\CySendMails\Service;
 
-use Cylancer\CySendMails\Controller\MessageFormController;
 use Psr\Http\Message\ServerRequestInterface;
-use TYPO3\CMS\Core\Session\UserSession;
-use TYPO3\CMS\Core\Session\UserSessionManager;
 use TYPO3\CMS\Core\SingletonInterface;
+use TYPO3\CMS\Frontend\Authentication\FrontendUserAuthentication;
 
 /**
  *
@@ -14,106 +15,86 @@ use TYPO3\CMS\Core\SingletonInterface;
  * For the full copyright and license information, please read the
  * LICENSE.txt file that was distributed with this source code.
  *
- * (c) 2025 C. Gogolin <service@cylancer.net>
+ * (c) 2025-2026 C. Gogolin <service@cylancer.net>
  *
- *         
  */
 class FormSessionKeyHandlerService implements SingletonInterface
 {
 
     /**
-     * Creates an form key and store the key in the frontend user session. 
-     * You can add this key in your form object. 
-     * 
+     * Maximum number of form keys kept per frontend user session.
+     * If the limit is exceeded, the oldest keys are dropped.
+     */
+    private const MAX_FORM_KEYS = 10;
+
+    /**
+     * Creates a form key and stores the key in the frontend user session.
+     * You can add this key in your form object.
+     *
+     * @param ServerRequestInterface $request
      * @param string $extensionKey
      * @return string
      */
     public function createSessionFormKey(ServerRequestInterface $request, string $extensionKey): string
     {
-        $formKey = md5(uniqid(strval(rand()), true));
-        $this->setSessionFormKey($request, $extensionKey, $formKey);
+        $formKey = bin2hex(random_bytes(16));
+        $frontendUser = $this->getFrontendUser($request);
+        $formKeys = $this->getFormKeys($frontendUser, $extensionKey);
+        $formKeys[$formKey] = $formKey;
+        // PHP arrays keep the insertion order: the oldest keys are at the beginning.
+        $formKeys = array_slice($formKeys, -self::MAX_FORM_KEYS, null, true);
+        $frontendUser->setAndSaveSessionData($extensionKey, $formKeys);
         return $formKey;
     }
 
     /**
-     * Returns true if the specified key in the frontend user session. 
-     *  
+     * Returns true if the specified key exists in the frontend user session.
+     *
+     * @param ServerRequestInterface $request
      * @param string $extensionKey
      * @param string $formKey
-     * @return bool 
+     * @return bool
      */
     public function existsSessionFormKey(ServerRequestInterface $request, string $extensionKey, string $formKey): bool
     {
-        $userSession = $this->getUserSession($request);
-        if (!$userSession->hasData()) {
-            return false;
-        }
-        $data = $userSession->getData();
-        if (!key_exists($extensionKey, $data)) {
-            return false;
-        }
-        $messageKeys = $data[$extensionKey];
-        return key_exists($formKey, $messageKeys);
+        $formKeys = $this->getFormKeys($this->getFrontendUser($request), $extensionKey);
+        return key_exists($formKey, $formKeys);
     }
 
     /**
-     * Removes the specified form key from the frontend user session. 
-     * 
+     * Removes the specified form key from the frontend user session.
+     *
+     * @param ServerRequestInterface $request
      * @param string $extensionKey
      * @param string $formKey
-     * @return void 
+     * @return void
      */
     public function removeSessionFormKey(ServerRequestInterface $request, string $extensionKey, string $formKey): void
     {
-        $userSession = $this->getUserSession($request);
-        if (!$userSession->hasData()) {
-            throw new \Exception('User session data does not exist.');
-        }
-        $data = $userSession->getData();
-        if (!key_exists($extensionKey, $data)) {
-            throw new \Exception('User session data does not contain message keys.');
-        }
-        $formKeys = $data[$extensionKey];
+        $frontendUser = $this->getFrontendUser($request);
+        $formKeys = $this->getFormKeys($frontendUser, $extensionKey);
         if (!key_exists($formKey, $formKeys)) {
-            throw new \Exception('User session data does not contain the message key: ' . $formKey);
+            throw new \Exception('User session data does not contain the form key: ' . $formKey);
         }
         unset($formKeys[$formKey]);
-        $data[MessageFormController::TX_EXTENSION_NAME] = $formKeys;
-        $userSession->overrideData($data);
-        $this->updateUserSession($userSession);
+        $frontendUser->setAndSaveSessionData($extensionKey, $formKeys);
     }
 
-    private function getUserSession(ServerRequestInterface $request): UserSession
+    private function getFrontendUser(ServerRequestInterface $request): FrontendUserAuthentication
     {
-        if (isset($_COOKIE['fe_typo_user'])) {
-            $userSessionManagement = UserSessionManager::create('FE');
-            return $userSessionManagement->createFromRequestOrAnonymous($request, 'fe_typo_user');
-        } else {
+        $frontendUser = $request->getAttribute('frontend.user');
+        if (!$frontendUser instanceof FrontendUserAuthentication) {
             throw new \Exception('User has not a frontend user session.');
         }
+        return $frontendUser;
     }
 
-    private function updateUserSession(UserSession $userSession): void
+    /**
+     * @return array<string, string>
+     */
+    private function getFormKeys(FrontendUserAuthentication $frontendUser, string $extensionKey): array
     {
-        if (isset($_COOKIE['fe_typo_user'])) {
-            UserSessionManager::create('FE')->updateSession($userSession);
-        } else {
-            throw new \Exception('User has not a frontend user session.');
-        }
+        $formKeys = $frontendUser->getSessionData($extensionKey);
+        return is_array($formKeys) ? $formKeys : [];
     }
-
-    private function setSessionFormKey(ServerRequestInterface $request, string $extensionKey, string $formKey): void
-    {
-        $userSession = $this->getUserSession($request);
-        $data = $userSession->hasData() ? $userSession->getData() : [];
-        $formKeys = key_exists($extensionKey, $data) ? $data[$extensionKey] : [];
-        $formKeys[$formKey] = $formKey;
-        $data[$extensionKey] = $formKeys;
-        $userSession->overrideData($data);
-        $this->updateUserSession($userSession);
-    }
-
-
-
-
 }

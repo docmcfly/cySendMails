@@ -1,5 +1,16 @@
 @charset "UTF-8";
 
+/**
+ *
+ * This file is part of the "cy_send_mails" Extension for TYPO3 CMS.
+ *
+ * For the full copyright and license information, please read the
+ * LICENSE.txt file that was distributed with this source code.
+ *
+ * (c) 2025-2026 C. Gogolin <service@cylancer.net>
+ *
+ */
+
 .error {
 	color: #d31f1f;
 }
@@ -27,4 +38,28 @@ label.sendMessageForm {
 .waitMessage {
 	padding-top: 1em;
 	
+}
+
+/* receiver field (Tagify) */
+.tagify.form-control {
+	display: flex;
+	height: auto;
+}
+
+.tagify__tag.person {
+	--tag-bg: #bfffc3;
+	--tag-hover: #a4f0a9;
+	--tag-text-color: #1c6b00;
+}
+
+.tagify__tag.group {
+	--tag-bg: #e5eff7;
+	--tag-hover: #cfe2f3;
+	--tag-text-color: #1f5f8f;
+}
+
+.tagify__tag.excludedPerson {
+	--tag-bg: #e6bdb0;
+	--tag-hover: #dba696;
+	--tag-text-color: #8a2f14;
 }

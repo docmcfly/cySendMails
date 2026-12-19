@@ -1,11 +1,11 @@
-<xliff version="1.0">
-	<file source-language="en" datatype="plaintext" original="messages" product-name="cylancer cySendMails">
+<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
+	<file source-language="en" datatype="plaintext" original="messages" product-name="cy_send_mails">
 		<header />
 		<body>
 
 			<!-- Plugin group -->
 			<trans-unit id="plugins.group.cySendMails.name">
-				<source>Send emails other frontend users</source>
+				<source>Send emails to other frontend users</source>
 			</trans-unit>
 
 
